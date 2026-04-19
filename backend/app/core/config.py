@@ -7,7 +7,7 @@ class Settings(BaseSettings):
     mongo_uri: str
     gmail_user: str
     gmail_app_password: str
-    scheduler_interval_hours: int = 8
+    scheduler_interval_minutes: int = 480
     frontend_url: str = "http://localhost:5173"
 
 

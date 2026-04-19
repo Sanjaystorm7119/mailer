@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 from app.core.smtp import send_email
 from app.db import repos
 
@@ -19,7 +19,7 @@ async def send_single(to: str, subject: str, body: str, job_id: str = None) -> d
         log["error"] = str(e)
 
     await repos.insert_email_log(log)
-    log.pop("_id", None)  # Motor mutates dict in-place with ObjectId after insert
+    log.pop("_id", None)
     return log
 
 
@@ -28,11 +28,14 @@ async def run_bulk_job(job_id: str):
     from bson import ObjectId
 
     db = _db()
-    job_doc = await db.bulk_jobs.find_one({"_id": ObjectId(job_id)})
+
+    # Atomically claim — only runs if still pending
+    job_doc = await db.bulk_jobs.find_one_and_update(
+        {"_id": ObjectId(job_id), "status": "pending"},
+        {"$set": {"status": "running"}},
+    )
     if not job_doc:
         return
-
-    await repos.update_bulk_job(job_id, {"status": "running"})
 
     contacts = await repos.get_contacts(group=job_doc.get("recipient_group", "default"))
     sent = 0
@@ -50,12 +53,29 @@ async def run_bulk_job(job_id: str):
         else:
             failed += 1
 
-    await repos.update_bulk_job(
-        job_id,
-        {
+    sent_runs = job_doc.get("sent_runs", 0) + 1
+    repeat_count = job_doc.get("repeat_count", 1)
+    interval_minutes = job_doc.get("interval_minutes", 1)
+    is_scheduled = job_doc.get("scheduled", False)
+
+    # Re-queue if scheduled and more runs remain (repeat_count=0 means unlimited)
+    runs_remaining = is_scheduled and (repeat_count == 0 or sent_runs < repeat_count)
+
+    if runs_remaining:
+        next_run = datetime.utcnow() + timedelta(minutes=interval_minutes)
+        await repos.update_bulk_job(job_id, {
+            "status": "pending",
+            "sent_count": job_doc.get("sent_count", 0) + sent,
+            "failed_count": job_doc.get("failed_count", 0) + failed,
+            "sent_runs": sent_runs,
+            "next_run_at": next_run,
+            "last_run_at": datetime.utcnow(),
+        })
+    else:
+        await repos.update_bulk_job(job_id, {
             "status": "done",
-            "sent_count": sent,
-            "failed_count": failed,
+            "sent_count": job_doc.get("sent_count", 0) + sent,
+            "failed_count": job_doc.get("failed_count", 0) + failed,
+            "sent_runs": sent_runs,
             "completed_at": datetime.utcnow(),
-        },
-    )
+        })

@@ -66,7 +66,17 @@ class SingleEmailRequest(BaseModel):
     body: str
 
 
+class ScheduledSingleRequest(BaseModel):
+    to: EmailStr
+    subject: str
+    body: str
+    repeat_count: int = 0       # 0 = unlimited
+    interval_minutes: int = 1
+
+
 class BulkEmailRequest(BaseModel):
     subject: str
     body: str
     recipient_group: str = "default"
+    repeat_count: int = 1       # 0 = unlimited
+    interval_minutes: int = 1

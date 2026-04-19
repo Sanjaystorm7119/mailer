@@ -1,4 +1,5 @@
 import { useEditor, EditorContent } from "@tiptap/react";
+import { useEffect } from "react";
 import StarterKit from "@tiptap/starter-kit";
 import Underline from "@tiptap/extension-underline";
 import { Bold, Italic, Underline as UnderlineIcon, List, ListOrdered } from "lucide-react";
@@ -46,6 +47,13 @@ export default function RichEditor({ value, onChange, placeholder = "Write your 
       },
     },
   });
+
+  useEffect(() => {
+    if (!editor) return;
+    if (value === "" || value === "<p></p>") {
+      editor.commands.clearContent();
+    }
+  }, [value, editor]);
 
   if (!editor) return null;
 

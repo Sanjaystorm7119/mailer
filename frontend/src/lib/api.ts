@@ -47,12 +47,21 @@ export const contactsApi = {
   remove: (id: string) => api.delete(`/api/contacts/${id}`),
 };
 
+export const scheduleApi = {
+  create: (to: string, subject: string, body: string, repeat_count: number, interval_minutes: number) =>
+    api.post("/api/emails/schedule", { to, subject, body, repeat_count, interval_minutes }),
+  list: () => api.get<{ data: { _id: string; to: string; subject: string; active: boolean; created_at: string }[] }>("/api/emails/schedule"),
+  remove: (id: string) => api.delete(`/api/emails/schedule/${id}`),
+};
+
 export const jobsApi = {
-  create: (subject: string, body: string, group: string, scheduled: boolean) =>
+  create: (subject: string, body: string, group: string, scheduled: boolean, repeat_count: number, interval_minutes: number) =>
     api.post(`/api/jobs?scheduled=${scheduled}`, {
       subject,
       body,
       recipient_group: group,
+      repeat_count,
+      interval_minutes,
     }),
   list: () => api.get<{ data: BulkJob[] }>("/api/jobs"),
   trigger: (jobId: string) => api.post(`/api/jobs/${jobId}/trigger`),
